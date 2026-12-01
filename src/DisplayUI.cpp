@@ -406,10 +406,10 @@ void drawBadge(int xRight, int y, MarketStatus s, uint16_t cardBg, bool hidePre 
     tft.fillRect(g_badgeX - g_badgeW, y - 3, g_badgeW, 22, g_badgeBg);
   useFont(F2);
   const char* name = badgeName(s);
-  const int w = (int)tft.textWidth(name) + 14, h = 16;
+  const int w = (int)tft.textWidth(name) + 8, h = 16;
   tft.fillRoundRect(xRight - w, y, w, h, 8, cbg);
   tft.setTextColor(c, cbg);
-  tft.drawString(name, xRight - w + 7, y + (h - 10) / 2, 2);
+  tft.drawString(name, xRight - w + 4, y + (h - 10) / 2, 2);
   g_badgeLast = s; g_badgeX = xRight; g_badgeY = y; g_badgeW = w;
   g_badgeBg = cardBg;
 }
@@ -568,7 +568,7 @@ void drawDashDynamic() {
       txtSlot(S_RO + i, Cfg::DASH_RX + Cfg::DASH_RW - 10, Cfg::DASH_ROW_Y0 + i * Cfg::DASH_ROW_DY, F2,
               Cfg::CARD, Cfg::CARD, true, "");
   }
-  drawBadge(Cfg::DASH_LX + Cfg::DASH_LW - 10, 45, qv.status, Cfg::CARD, true);
+  drawBadge(Cfg::DASH_LX + Cfg::DASH_LW - 10, 45, qv.status, Cfg::CARD);
 }
 
 // ---- positions -----------------------------------------------------------

@@ -181,13 +181,14 @@ dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:6px}
 <label>Symbol<input id="a-sym" value="^GSPC" maxlength="15"></label>
 <label>Purchase date<div class="dp"><input id="a-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" autocomplete="off"><button class="btn" id="a-cal" type="button" title="Pick a date" aria-label="Pick a date">&#128197;</button><input id="a-nat" class="nat" type="date" tabindex="-1" aria-hidden="true"></div></label>
 <label>Amount (THB)<input id="a-thb" type="number" step="any" min="0" inputmode="decimal"></label>
+<label>Fee (%)<input id="a-fee" type="number" step="any" min="0" max="10" value="0.35" inputmode="decimal"></label>
 </div>
 <details style="margin-bottom:12px"><summary class="g" style="cursor:pointer">Advanced: enter quantity and buy price directly</summary>
 <div class="fg" style="margin-top:10px">
 <label>Quantity<input id="a-qty" type="number" step="any" min="0" inputmode="decimal"></label>
 <label>Buy price (index points)<input id="a-buy" type="number" step="any" min="0" inputmode="decimal"></label>
 </div></details>
-<div class="g" style="font-size:12px;margin-bottom:8px">THB amount: the device finds the close on that date (or the close of the last session before it, and it says which). Nothing is saved until you confirm in the dialog. Same symbol and date updates the existing row.</div>
+<div class="g" style="font-size:12px;margin-bottom:8px">THB amount: the fee % is part of the amount you pay, so only the rest buys units and the fee is added to the cost basis. The device finds the close on that date (or the close of the last session before it, and it says which). Nothing is saved until you confirm in the dialog. Same symbol and date updates the existing row.</div>
 <div class="row"><button class="btn p" id="a-go" type="submit">Look up close price</button> <span id="a-msg"></span></div>
 </form></div>
 </section>
@@ -290,7 +291,9 @@ If the device cannot join your Wi-Fi (or has no saved network) it starts its own
 <h3 id="cf-t">Confirm this purchase</h3><div class="sb" id="cf-sub"></div>
 <div class="kv">
 <span>Amount paid</span><b id="cf-thb"></b>
+<span>Fee</span><b id="cf-fee"></b>
 <span>Close price</span><b id="cf-buy"></b>
+<span>Buy price incl. fee</span><b id="cf-eff"></b>
 <span>Priced from</span><b id="cf-day"></b>
 <span>Quantity</span><b id="cf-qty"></b>
 <span>Cost basis</span><b id="cf-cost"></b>
@@ -454,7 +457,10 @@ async function ldPos(){DP=await api('/api/positions');rpos($('pt'),CK);rpos($('d
 async function delPos(r,b){
 if(!confirm('Delete position '+r.symbol+' ('+i2d(r.date)+')?'))return;
 b.disabled=true;try{await api('/api/positions/delete',{index:r.i});toast('Position deleted');await ldPos()}catch(e){toast(e.message,1);b.disabled=false}}
+try{const f=localStorage.getItem('a-fee');if(f!==null&&isFinite(f)&&+f>=0)$('a-fee').value=f}catch(e){}
 let AV=null,PE='Quantity and buy price must both be positive numbers';
+// after every add: give the device 2 s to settle, then queue a refresh of everything
+const rfAll=async()=>{try{await sl(2000);await api('/api/refresh',{what:'all'});lr={}}catch(e){}};
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const dday=s=>{const p=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||'');if(!p)return i2d(s);
   return DOW[new Date(Date.UTC(+p[1],+p[2]-1,+p[3])).getUTCDay()]+' '+i2d(s)};
@@ -462,7 +468,8 @@ const amsg=(t,c)=>{const m=$('a-msg');m.className=c||'g';m.textContent=t||''};
 // The dialog IS the feature: it names the session the close came from, so a purchase dated on a
 // weekend or holiday can never be booked quietly against some older close.
 function cfOpen(){const a=AV;$('cf-sub').textContent=a.sym+' on '+i2d(a.date);
-$('cf-thb').textContent=thb(a.thb,0,0);$('cf-buy').textContent=nf(a.buy,2)+' pts';
+$('cf-thb').textContent=thb(a.thb,0,0);$('cf-buy').textContent=nf(a.close,2)+' pts';
+$('cf-fee').textContent=a.fee>0?nf(a.fee,2)+'% ('+thb(a.thb*a.fee/100,0,0)+')':'none';$('cf-eff').textContent=nf(a.buy,2)+' pts';
 $('cf-day').textContent=dday(a.priceDate);$('cf-qty').textContent=nf(a.qty,6);
 $('cf-cost').textContent=thb(a.qty*a.buy,0,0);
 const w=$('cf-wn');
@@ -476,10 +483,11 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('cf').classList.co
 $('cf-yes').onclick=async()=>{const a=AV;if(!a)return;$('cf-yes').disabled=true;
 try{await api('/api/positions',{symbol:a.sym,date:a.date,qty:a.qty,buy:a.buy});
 cfShut();AV=null;toast('Position added');amsg(a.sym+' '+nf(a.qty,6)+' at '+nf(a.buy,2)+' added','ok');
-$('a-thb').value=$('a-qty').value=$('a-buy').value='';await ldPos()}
+$('a-thb').value=$('a-qty').value=$('a-buy').value='';await ldPos();rfAll()}
 catch(e){cfShut();AV=null;amsg(e.message,'er')}};
 $('af').onsubmit=async ev=>{ev.preventDefault();
 const m=$('a-msg'),go=$('a-go');m.className='er';m.textContent='';
+const feev=$('a-fee').value.trim(),fee=feev===''?0:+feev;
 const sym=$('a-sym').value.trim().toUpperCase(),date=d2i($('a-date').value.trim()),thbv=$('a-thb').value,q=$('a-qty').value,bp=$('a-buy').value;
 if(!/^[A-Z0-9^.=-]{1,15}$/.test(sym))return m.textContent='Invalid symbol';
 if(!date){$('a-date').classList.add('bad');return m.textContent='Enter the purchase date as dd/mm/yyyy (a real calendar date)'}
@@ -488,15 +496,19 @@ if(date>todayISO())return m.textContent='Date is in the future';
 let b={symbol:sym,date};
 // A THB amount is never booked on faith: the close is looked up first and put in front of the user.
 if(q||bp){if(!(q>0&&bp>0))return m.textContent=PE;b.qty=+q;b.buy=+bp}
-else{if(!(thbv>0))return m.textContent='Enter a THB amount greater than 0';b.thb=+thbv;b.preview=1}
+else{if(!(thbv>0))return m.textContent='Enter a THB amount greater than 0';
+if(!(fee>=0&&fee<=10))return m.textContent='Fee must be between 0 and 10 %';
+try{localStorage.setItem('a-fee',String(fee))}catch(e){}
+b.thb=+thbv*(1-fee/100);b.preview=1}
 go.disabled=true;m.className='g';m.textContent='Looking up the closing price...';
 try{let r=await api('/api/positions',b);
 if(r.state=='pending'){let j=null;
 for(let k=0;k<45;k++){await sl(1000);while(document.hidden)await sl(1000);const x=await api('/api/positions/job');if(x.state=='error')throw new Error(x.error||'Lookup failed');if(x.state=='ok'){j=x;break}if(x.state=='idle'&&k>2)throw new Error('No close price came back');if(k==44)throw new Error('Timed out waiting for the device')}
 if(b.preview){if(!j||!isFinite(j.buy))throw new Error('No close price came back');
-AV={sym,date,thb:+thbv,buy:+j.buy,qty:+j.qty,priceDate:j.priceDate||date,exact:j.exact!==false};
+const q2=+j.qty;
+AV={sym,date,thb:+thbv,fee,close:+j.buy,buy:fee>0&&q2>0?+thbv/q2:+j.buy,qty:q2,priceDate:j.priceDate||date,exact:j.exact!==false};
 amsg('Check the dialog \u2014 nothing has been saved yet','ok');go.disabled=false;cfOpen();return}}
-m.className='ok';m.textContent='Position added';toast('Position added');$('a-qty').value=$('a-buy').value='';await ldPos()}
+m.className='ok';m.textContent='Position added';toast('Position added');$('a-qty').value=$('a-buy').value='';await ldPos();rfAll()}
 catch(e){m.className='er';m.textContent=e.message}
 go.disabled=false};
 /* ---- sales: preview -> confirm -> commit, history, undo, CSV ---- */

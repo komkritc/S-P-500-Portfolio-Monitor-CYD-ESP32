@@ -56,9 +56,9 @@ const run = new Function('$', 'api', 'sl', 'toast', 'ldPos', 'document', 'isFini
   helpers + '\n' + block + '\nreturn {af: $(\'af\'), yes: $(\'cf-yes\'), no: $(\'cf-no\')};');
 const ui = run($, api, sl, toast, ldPos, document, isFinite);
 
-async function fill(date, thb) {
+async function fill(date, thb, fee) {
   posts.length = 0; loads = 0;
-  $('a-sym').value = '^GSPC'; $('a-date').value = date; $('a-thb').value = thb;
+  $('a-sym').value = '^GSPC'; $('a-fee').value = fee || ''; $('a-date').value = date; $('a-thb').value = thb;
   $('a-qty').value = ''; $('a-buy').value = '';
   await ui.af.onsubmit({ preventDefault() {} });
 }
@@ -113,8 +113,31 @@ async function fill(date, thb) {
   posts.length = 0; loads = 0;
   $('a-thb').value = ''; $('a-qty').value = '2'; $('a-buy').value = '7100';
   await ui.af.onsubmit({ preventDefault() {} });
-  ok(posts.length === 1 && posts[0][1].qty === 2 && !$('cf').classList.contains('on'),
+  ok(posts[0][1].qty === 2 && !$('cf').classList.contains('on'),
      'manual entry should post straight away: ' + JSON.stringify(posts));
+
+  /* fee 0.3 %: the device is asked to price the net amount; the stored buy price carries the fee */
+  job = { state: 'ok', buy: 7000, qty: 1.424286, priceDate: '2026-11-20', exact: true };
+  await fill('20/11/2026', '10000', '0.3');
+  ok(Math.abs(posts[0][1].thb - 9970) < 1e-6, 'lookup must be sent the net amount, got ' + posts[0][1].thb);
+  ok($('cf-fee').textContent === '0.30% (THB 30)', 'dialog fee: ' + $('cf-fee').textContent);
+  ok($('cf-buy').textContent === '7,000.00 pts', 'dialog close: ' + $('cf-buy').textContent);
+  await ui.yes.onclick();
+  const wf = posts.find((p) => p[1] && p[1].qty);
+  ok(!!wf && wf[1].qty === 1.424286 && Math.abs(wf[1].qty * wf[1].buy - 10000) < 1e-6,
+     'cost basis must equal the amount paid: ' + JSON.stringify(wf && wf[1]));
+  await new Promise((r) => setImmediate(r));
+  ok(posts.some((p) => p[0] === '/api/refresh' && p[1] && p[1].what === 'all'), 'no refresh-all after a confirmed add');
+  await fill('20/11/2026', '10000', '11');
+  ok(!$('cf').classList.contains('on') && /Fee must be/.test($('a-msg').textContent), 'fee over 10 % was accepted');
+
+  /* every add queues a refresh-all two seconds later (sl is stubbed to resolve at once here) */
+  await new Promise((r) => setImmediate(r));
+  posts.length = 0;
+  $('a-thb').value = ''; $('a-qty').value = '2'; $('a-buy').value = '7100';
+  await ui.af.onsubmit({ preventDefault() {} });
+  await new Promise((r) => setImmediate(r));
+  ok(posts.some((p) => p[0] === '/api/refresh'), 'no refresh-all after a manual add');
 
   if (fails.length) { console.log('FAILED ' + fails.length + ' of ' + checks); fails.forEach((f) => console.log('  ! ' + f)); process.exit(1); }
   console.log('OK ' + checks + ' checks, 0 failed (add-position flow, ' + path.basename(SRC) + (process.argv[2] ? ' [served]' : '') + ')');

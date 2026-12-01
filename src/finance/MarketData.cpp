@@ -111,6 +111,15 @@ void requestRefresh(Refresh what) {
 
 void positionsChanged() {
   bookSync(g_app.book, g_app.positions, g_app.posCount);
+  // A slot (re)created for ^GSPC would stay empty until the next scheduled ^GSPC quote, which can be
+  // minutes away. The device already holds that quote, so seed the slot from it (stale rules still apply).
+  if (g_app.sp.valid && isNum(g_app.sp.last) && g_app.sp.last > 0) {
+    SymQuote *b = bookFind(g_app.book, SP500_SYMBOL);
+    if (b && !(b->valid && isNum(b->price))) {
+      b->valid = true; b->failed = g_app.sp.failed; b->fromCache = g_app.sp.fromCache;
+      b->price = g_app.sp.last; b->marketTime = g_app.sp.marketTime; b->okMs = g_app.sp.okMs; b->okEpoch = g_app.sp.okEpoch;
+    }
+  }
   for (auto &d : s_sym) { d.at = millis(); d.force = false; d.fails = 0; }
 }
 

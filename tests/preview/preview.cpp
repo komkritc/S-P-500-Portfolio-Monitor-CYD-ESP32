@@ -235,8 +235,7 @@ int main(int argc, char **argv) {
     {S_MISSING, "missing", NOW_CLOSED}, {S_STALE, "stale", NOW_CLOSED}, {S_EMPTY, "empty", NOW_CLOSED},
     {S_NODATA, "nodata", NOW_CLOSED}, {S_BIG, "bignum", NOW_CLOSED},
     {S_REALISED, "realised", NOW_CLOSED}, {S_REALBIG, "realbig", NOW_CLOSED}, {S_UP, "up", NOW_CLOSED},
-    // pre-market clock: the dashboard must show NO status chip, while the Market page
-    // still shows the yellow PRE-MKT badge (fw 1.3.2 dashboard simplification).
+    // pre-market clock: both the dashboard and the Market page show the yellow PRE-MKT chip.
     {S_PRE, "pre", NOW_PRE}};
   char n[64];
   for (auto &sc : scn) {
