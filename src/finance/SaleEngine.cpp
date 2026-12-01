@@ -191,11 +191,11 @@ size_t recordLine(const SaleRecord &r, char *buf, size_t cap) {
 
 // ---------------------------------------------------------------- CSV export line
 // One CSV row for `r` (header: see SaleStore::saleCsv). Sized for the worst realistic record:
-// 12 allocations x "65535*1234567890.12345678@654321.123456" (~41 B each) + fixed fields (~300 B)
-// fits in the 832 B the caller passes. If the allocations section still overflows (only possible
+// 24 allocations x "65535*1234567890.12345678@654321.123456" (~41 B each) + fixed fields (~300 B)
+// fits in the 1536 B the caller passes. If the allocations section still overflows (only possible
 // via hand-crafted 1e300-scale numbers), it gets a visible "..." marker instead of a silent cut.
 size_t csvLineStr(const SaleRecord &r, bool reversed, char *out, size_t cap) {
-  char lots[512];
+  char lots[1024];
   size_t lo = 0;
   lots[0] = 0;
   bool clipped = false;
@@ -343,7 +343,7 @@ bool preview(const Position *pos, uint8_t n, const PortfolioMeta &m, const SaleR
     // True FIFO: consume the oldest purchase date first, regardless of the order lots were
     // added to the portfolio. ISO dates compare lexicographically; ties break on lot id
     // (insertion order). Legacy lots without a date ("") sort oldest, so they are still sold.
-    // Insertion sort: c <= MAX_POSITIONS (12), so this is cheap and stable-enough via id tie.
+    // Insertion sort: c <= MAX_POSITIONS (24), so this is cheap and stable-enough via id tie.
     for (uint8_t i = 1; i < c; i++) {
       uint16_t key = lots[i];
       int8_t j = (int8_t)i - 1;

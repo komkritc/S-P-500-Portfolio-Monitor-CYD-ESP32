@@ -5,10 +5,10 @@
 #include <stddef.h>
 #include <math.h>
 
-#define FW_VERSION "1.3.12"
+#define FW_VERSION "1.3.17"
 #define SP500_SYMBOL "^GSPC"
 
-static const uint8_t  MAX_POSITIONS = 12;   // open lots; trimmed from 24 to fit the sale ledger in RAM
+static const uint8_t  MAX_POSITIONS = 24;   // open lots (same-day fills are separate lots)
 static const uint8_t  MAX_SYMBOLS   = 8;    // distinct symbols quoted (one TLS request each)
 static const uint8_t  SYMBOL_LEN    = 16;   // incl. NUL
 static const uint16_t STAGE_CAP     = 144;  // parser staging capacity (points): holds the biggest raw fetch before downsampling
@@ -16,9 +16,9 @@ static const uint16_t STAGE_CAP     = 144;  // parser staging capacity (points):
 // Sale ledger (/sells.jsonl): append-only, one JSON object per line.
 static const uint16_t LEDGER_LIMIT      = 2000;  // hard cap on records
 static const uint16_t LEDGER_WARN_AT    = 1800;  // 90% of the cap -> warn
-static const uint8_t  MAX_LOT_ALLOCS    = 12;    // a sale can touch every lot of one symbol (<= MAX_POSITIONS)
+static const uint8_t  MAX_LOT_ALLOCS    = 24;    // a sale can touch every lot of one symbol (<= MAX_POSITIONS)
 static const uint16_t SALES_PAGE_MAX    = 8;     // records returned by one /api/sales page (keeps SalePage small)
-static const uint16_t LEDGER_LINE_MAX   = 1536;  // largest single record line (JSON, no '\n'): 12 allocs fit
+static const uint16_t LEDGER_LINE_MAX   = 3072;  // largest single record line (JSON, no '\n'): 24 allocs fit
 static const uint8_t  YEAR_BUCKETS      = 6;     // "this year" + previous years kept for the LCD/web summary (the current year can never be evicted; older ones can, silently)
 
 enum ChartRange : uint8_t { RANGE_1D = 0, RANGE_5D = 1, RANGE_1M = 2, RANGE_COUNT = 3 };

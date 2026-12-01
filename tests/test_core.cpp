@@ -462,16 +462,16 @@ static void testPortfolio() {
   Position pos[MAX_POSITIONS]; uint8_t n = 0;
   PortfolioMeta pm; memset(&pm, 0, sizeof pm);
   CHECK(portfolioAdd(pos, n, pm, "sp500", "2026-01-02", 10, 6000, 0) == ADD_OK && n == 1 && !strcmp(pos[0].symbol, "^GSPC"));
-  CHECK(portfolioAdd(pos, n, pm, "^GSPC", "2026-01-02", 12, 6100, 0) == ADD_UPDATED && n == 1 && pos[0].qty == 12);   // same symbol+date replaces
-  CHECK(portfolioAdd(pos, n, pm, "^GSPC", "2026-01-03", 1, 6000, 0) == ADD_OK && n == 2);
+  CHECK(portfolioAdd(pos, n, pm, "^GSPC", "2026-01-02", 12, 6100, 0) == ADD_OK && n == 2 && pos[0].qty == 10 && pos[1].qty == 12 && pos[0].id != pos[1].id);   // same symbol+date = a second lot
+  CHECK(portfolioAdd(pos, n, pm, "^GSPC", "2026-01-03", 1, 6000, 0) == ADD_OK && n == 3);
   CHECK(portfolioAdd(pos, n, pm, "^GSPC", "2026-02-30", 1, 6000, 0) == ADD_BAD_DATE);
   CHECK(portfolioAdd(pos, n, pm, "^GSPC", "2026-01-04", 0, 6000, 0) == ADD_BAD_QTY);
   CHECK(portfolioAdd(pos, n, pm, "^GSPC", "2026-01-04", 1, -5, 0) == ADD_BAD_PRICE);
   CHECK(portfolioAdd(pos, n, pm, "^G SPC", "2026-01-04", 1, 5, 0) == ADD_BAD_SYMBOL);
   CHECK(portfolioAdd(pos, n, pm, "^GSPC", "2030-01-04", 1, 5, U(2026, 11, 20)) == ADD_BAD_DATE);   // future
   CHECK(portfolioAdd(pos, n, pm, "^GSPC", "2026-11-21", 1, 5, U(2026, 11, 20, 23)) == ADD_OK);      // exchange "today" can be ahead of UTC
-  CHECK(pos[0].id == 1 && pos[1].id == 2 && pos[0].oqty == 12 && pm.nextLotId == 4 && pm.ver >= 4);  // v1.1 lot ids + original qty
-  CHECK(portfolioDelete(pos, n, pm, 0) && n == 2 && !strcmp(pos[0].date, "2026-01-03") && !portfolioDelete(pos, n, pm, 5));
+  CHECK(pos[0].id == 1 && pos[1].id == 2 && pos[0].oqty == 10 && pos[1].oqty == 12 && pm.nextLotId == 5 && pm.ver >= 4);  // v1.1 lot ids + original qty
+  CHECK(portfolioDelete(pos, n, pm, 0) && n == 3 && pos[0].qty == 12 && !strcmp(pos[1].date, "2026-01-03") && !portfolioDelete(pos, n, pm, 5));
   // caps
   Position big[MAX_POSITIONS]; uint8_t bn = 0; char d[16]; PortfolioMeta bm; memset(&bm, 0, sizeof bm);
   for (int i = 0; i < MAX_POSITIONS; i++) { snprintf(d, sizeof d, "2026-01-%02d", i % 28 + 1); char sy[16]; snprintf(sy, sizeof sy, "S%d", i % 8); (void)portfolioAdd(big, bn, bm, sy, d, 1, 1, 0); }
@@ -583,6 +583,7 @@ static void testSettings() {
   FlatJson fj; const char *b = "{\"ssid\":\"home\",\"password\":\"p\\\"w\",\"n\":5,\"x\":null,\"nested\":{\"a\":1},\"t\":true}";
   CHECK(fj.parse(b, strlen(b)) && !strcmp(fj.str("password"), "p\"w") && fj.isNull("x") && !fj.has("a")); double dv; bool bv;
   CHECK(fj.num("n", dv, true) && dv == 5 && fj.boolean("t", bv) && bv && !fj.num("ssid", dv)); CHECK(!fj.parse("{\"k\":\"\"", 7));
+  { FlatJson fb; bool pv = false; const char *js = "{\"p\":1,\"q\":0,\"r\":true}"; CHECK(fb.parse(js, strlen(js)) && fb.boolean("p", pv) && pv && fb.boolean("q", pv) && !pv && fb.boolean("r", pv) && pv);   }   // preview:1 must read as true
   std::string longPw = "{\"password\":\"" + std::string(80, 'x') + "\"}"; CHECK(!fj.parse(longPw.data(), longPw.size()));   // over-long value rejected, never truncated silently
   std::string manyKeys = "{"; for (int i = 0; i < 20; i++) manyKeys += (i ? "," : "") + std::string("\"k") + std::to_string(i) + "\":1"; manyKeys += "}"; CHECK(!fj.parse(manyKeys.data(), manyKeys.size()));
 }

@@ -51,7 +51,8 @@ bool FlatJson::num(const char *key, double &out, bool integerOnly) const {
 
 bool FlatJson::boolean(const char *key, bool &out) const {
   int i = find(key);
-  if (i < 0 || items_[i].kind != JK_BOOL) return false;
-  out = items_[i].val[0] == 't';
-  return true;
+  if (i < 0) return false;
+  if (items_[i].kind == JK_BOOL) { out = items_[i].val[0] == 't'; return true; }
+  if (items_[i].kind == JK_NUM) { out = strtod(items_[i].val, nullptr) != 0; return true; }   // 1 / 0 also count, so a preview can never be mistaken for a write
+  return false;
 }

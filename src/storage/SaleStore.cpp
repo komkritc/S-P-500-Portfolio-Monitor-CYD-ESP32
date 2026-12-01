@@ -529,7 +529,7 @@ struct CsvCtx {
 };
 
 static void csvLine(const SaleRecord &r, const ReversedBits &bits, CsvSink sink, void *ctx) {
-  char line[832];                                      // sized for the worst-case row (see sale::csvLineStr)
+  char line[1536];                                     // sized for the worst-case row (see sale::csvLineStr)
   bool rev = r.type == REC_SALE && isReversed(bits, r.seq);
   size_t n = sale::csvLineStr(r, rev, line, sizeof line);
   if (n) sink(ctx, line, n);

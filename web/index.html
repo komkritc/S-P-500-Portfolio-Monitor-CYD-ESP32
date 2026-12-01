@@ -188,7 +188,7 @@ dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:6px}
 <label>Quantity<input id="a-qty" type="number" step="any" min="0" inputmode="decimal"></label>
 <label>Buy price (index points)<input id="a-buy" type="number" step="any" min="0" inputmode="decimal"></label>
 </div></details>
-<div class="g" style="font-size:12px;margin-bottom:8px">THB amount: the fee % is part of the amount you pay, so only the rest buys units and the fee is added to the cost basis. The device finds the close on that date (or the close of the last session before it, and it says which). Nothing is saved until you confirm in the dialog. Same symbol and date updates the existing row.</div>
+<div class="g" style="font-size:12px;margin-bottom:8px">THB amount: the fee % is part of the amount you pay, so only the rest buys units and the fee is added to the cost basis. The device finds the close on that date (or the close of the last session before it, and it says which). Nothing is saved until you confirm in the dialog. Every add is its own lot, even for the same symbol and date (separate fills on one day).</div>
 <div class="row"><button class="btn p" id="a-go" type="submit">Look up close price</button> <span id="a-msg"></span></div>
 </form></div>
 </section>
@@ -299,6 +299,7 @@ If the device cannot join your Wi-Fi (or has no saved network) it starts its own
 <span>Cost basis</span><b id="cf-cost"></b>
 </div>
 <div class="wn" id="cf-wn" hidden></div>
+<div class="wn" id="cf-dup" hidden></div>
 <div class="ft"><button class="btn" id="cf-no" type="button">Cancel</button><button class="btn p" id="cf-yes" type="button">Confirm and add</button></div>
 </div></div>
 <script>
@@ -475,6 +476,8 @@ $('cf-cost').textContent=thb(a.qty*a.buy,0,0);
 const w=$('cf-wn');
 if(a.exact)w.hidden=true;else{w.hidden=false;
 w.innerHTML='<b>'+i2d(a.date)+' was not a trading day.</b> The close of the last session before it, <b>'+dday(a.priceDate)+'</b>, prices this purchase. Cancel to change the date or the amount.'}
+const dp=$('cf-dup'),ex=(DP&&DP.positions||[]).filter(p=>p.symbol==a.sym&&p.date==a.date);
+if(ex.length){dp.hidden=false;dp.innerHTML='<b>You already have '+ex.length+' lot'+(ex.length>1?'s':'')+' for '+a.sym+' on '+i2d(a.date)+'</b> ('+ex.map(p=>'#'+p.id+' '+thb(p.cost,0,0)).join(', ')+'). Confirming adds another separate lot. Cancel if you are re-entering the same purchase.'}else dp.hidden=true;
 $('cf-yes').disabled=false;$('cf').classList.add('on');$('cf-yes').focus()}
 const cfShut=()=>$('cf').classList.remove('on');
 $('cf-no').onclick=()=>{cfShut();AV=null;amsg('Cancelled - nothing was saved','ok')};
@@ -499,7 +502,7 @@ if(q||bp){if(!(q>0&&bp>0))return m.textContent=PE;b.qty=+q;b.buy=+bp}
 else{if(!(thbv>0))return m.textContent='Enter a THB amount greater than 0';
 if(!(fee>=0&&fee<=10))return m.textContent='Fee must be between 0 and 10 %';
 try{localStorage.setItem('a-fee',String(fee))}catch(e){}
-b.thb=+thbv*(1-fee/100);b.preview=1}
+b.thb=+thbv*(1-fee/100);b.preview=true}
 go.disabled=true;m.className='g';m.textContent='Looking up the closing price...';
 try{let r=await api('/api/positions',b);
 if(r.state=='pending'){let j=null;
@@ -558,7 +561,7 @@ if(!confirm('Reverse sale '+r.id+' ('+i2d(r.date)+', '+thb(r.realised,1)+')?\n\n
 b.disabled=true;try{await api('/api/sales/reverse',{seq:r.seq});toast('Sale reversed');
 await Promise.all([ldPos(),ldSales(),api('/api/portfolio').then(rPf)])}catch(e){toast(e.message,1);b.disabled=false}}
 function fillLots(){const s=$('v-sym').value.trim().toUpperCase(),l=$('v-lot');l.replaceChildren();
-(DP&&DP.positions||[]).filter(p=>p.symbol==s&&p.qty>0).forEach(p=>{const o=E('option',null,i2d(p.date)+' \u00b7 '+nf(p.qty,4)+' @ '+nf(p.buy,2));o.value=p.id;l.append(o)});
+(DP&&DP.positions||[]).filter(p=>p.symbol==s&&p.qty>0).forEach(p=>{const o=E('option',null,i2d(p.date)+' \u00b7 #'+p.id+' \u00b7 '+nf(p.qty,4)+' @ '+nf(p.buy,2));o.value=p.id;l.append(o)});
 if(!l.options.length){const o=E('option',null,'no open lot for that symbol');o.value='';l.append(o)}}
 $('v-m').onchange=()=>{$('v-lot-l').hidden=$('v-m').value!='specific';fillLots()};
 $('v-sym').oninput=fillLots;

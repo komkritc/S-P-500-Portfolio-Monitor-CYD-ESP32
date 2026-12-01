@@ -52,9 +52,10 @@ const ldPos = async () => { loads++; };
 const document = { addEventListener() {} };
 
 /* ---- run the page's add-position code ---- */
-const run = new Function('$', 'api', 'sl', 'toast', 'ldPos', 'document', 'isFinite',
+const run = new Function('$', 'api', 'sl', 'toast', 'ldPos', 'document', 'isFinite', 'DP',
   helpers + '\n' + block + '\nreturn {af: $(\'af\'), yes: $(\'cf-yes\'), no: $(\'cf-no\')};');
-const ui = run($, api, sl, toast, ldPos, document, isFinite);
+const DPX = { positions: [] };
+const ui = run($, api, sl, toast, ldPos, document, isFinite, DPX);
 
 async function fill(date, thb, fee) {
   posts.length = 0; loads = 0;
@@ -68,7 +69,7 @@ async function fill(date, thb, fee) {
   job = { state: 'ok', buy: 6910.39, qty: 1.28913, priceDate: '2026-11-20', exact: false };
   await fill('21/11/2026', '10000');
   ok(posts.length === 2 && posts[0][0] === '/api/positions' && posts[0][1].thb === 10000 &&
-     posts[0][1].preview === 1 && posts[0][1].date === '2026-11-21',
+     posts[0][1].preview === true && posts[0][1].date === '2026-11-21',
      'first press must POST thb+preview, got ' + JSON.stringify(posts[0][1]));
   ok(!posts.some((p) => p[1] && p[1].qty), 'a row was written without confirming');
   ok($('cf').classList.contains('on'), 'the confirm dialog did not open');
@@ -93,6 +94,19 @@ async function fill(date, thb, fee) {
   await fill('20/11/2026', '10000');
   ok($('cf').classList.contains('on') && $('cf-wn').hidden, 'exact close: dialog on, warning hidden');
   ok($('cf-day').textContent === 'Fri 20/11/2026', 'exact close session: ' + $('cf-day').textContent);
+
+  /* no lot yet on that symbol+date: no duplicate note */
+  ok($('cf-dup').hidden, 'duplicate note shown with no existing lot');
+  await ui.no.onclick();
+
+  /* a lot already exists for that symbol+date: amber note names it, Confirm still allowed */
+  DPX.positions = [{ id: 27, symbol: '^GSPC', date: '2026-11-20', cost: 400000 }];
+  await fill('20/11/2026', '10000');
+  ok(!$('cf-dup').hidden && /already have 1 lot/.test($('cf-dup').innerHTML) && /#27/.test($('cf-dup').innerHTML), 'duplicate note missing: ' + $('cf-dup').innerHTML);
+  ok(!$('cf-yes').disabled, 'confirm blocked by the duplicate note');
+  await ui.no.onclick();
+  DPX.positions = [];
+  await fill('20/11/2026', '10000');
 
   /* cancel: nothing is written, and the form is usable again */
   posts.length = 0;

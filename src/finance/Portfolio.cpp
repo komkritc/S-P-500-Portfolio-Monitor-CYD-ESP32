@@ -60,12 +60,8 @@ AddResult portfolioAdd(Position *pos, uint8_t &n, PortfolioMeta &m, const char *
   if (todayUtc && utcMidnight(y, mm, d) > todayUtc + 86400) return ADD_BAD_DATE;    // allows the exchange's "today" ahead of UTC
   if (!isNum(qty) || qty <= 0) return ADD_BAD_QTY;
   if (!isNum(buy) || buy <= 0) return ADD_BAD_PRICE;
-  for (uint8_t i = 0; i < n; i++)
-    if (!strcmp(pos[i].symbol, sym) && !strcmp(pos[i].date, date)) {
-      pos[i].qty = qty; pos[i].buy = buy; pos[i].oqty = qty;   // edited row = fresh cost basis
-      m.ver++;
-      return ADD_UPDATED;
-    }
+  // Every add is its own lot, even for the same symbol and date (separate fills on one day).
+  // Same-day lots keep add order through their ascending ids.
   if (n >= MAX_POSITIONS) return ADD_FULL;
   char syms[MAX_POSITIONS][SYMBOL_LEN];
   uint8_t c = distinctSymbols(pos, n, syms, MAX_SYMBOLS);

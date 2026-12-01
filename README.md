@@ -112,7 +112,7 @@ ILI9341 320x240 SPI panel + XPT2046 resistive touch, CH340 USB-serial.
 | Touch | XPT2046 on its own VSPI bus, CS 33, IRQ 36, 2.5 MHz |
 | USB | CH340 at **115200** (921600 drops the sync on this board) |
 | Partitions | `partitions.csv`: two app slots of 0x190000 (1,638,400 B) + 832 KB LittleFS (label `spiffs`, which is what core 2.0.17's LittleFS looks up), ending exactly at 0x400000 |
-| Limits | 12 open lots, 8 distinct quoted symbols, 2000 ledger records (warn from 1800) |
+| Limits | 24 open lots (same-day buys are separate lots), 8 distinct quoted symbols, 2000 ledger records (warn from 1800) |
 
 ## Build and flash
 

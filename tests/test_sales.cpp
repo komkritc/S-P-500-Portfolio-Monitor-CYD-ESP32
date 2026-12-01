@@ -672,7 +672,7 @@ static void testCsvLine() {
   LotAlloc a1 = {}; a1.lot = 2; strcpy(a1.date, "2026-02-02"); a1.buy = 6100; a1.oqty = 5;  a1.before = 5;  a1.after = 3;
   r.alloc[0] = a0; r.alloc[1] = a1;
 
-  char out[832];
+  char out[1536];
   size_t n = sale::csvLineStr(r, false, out, sizeof out);
   CHECK(n > 0 && n < sizeof out && out[n - 1] == '\n' && out[n] == 0);
   CHECK(strstr(out, "7,\"TX-000007\",sale,valid,1750000000,\"^GSPC\",\"2026-11-19\"") == out);
@@ -702,7 +702,7 @@ static void testCsvLine() {
   }
   n = sale::csvLineStr(w, false, out, sizeof out);
   CHECK(n > 0 && n < sizeof out && out[n - 1] == '\n' && strlen(out) == n);
-  CHECK(strstr(out, "65524*1234567890") != nullptr);                   // first allocation kept
+  CHECK(strstr(out, "65512*1234567890") != nullptr);                   // first allocation kept
   CHECK(strstr(out, "65535*1234567890") != nullptr);                   // last allocation kept too
   CHECK(strstr(out, "@654321.123456 ") != nullptr);                    // no silent cut mid-list
 }
